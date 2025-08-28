@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Nintendo Study Cards</title>
+<style>
+:root{--bg:#0f1115;--panel:#171a21;--text:#e8edf2;--muted:#aeb6c3;--accent:#4ad;--good:#3cc86b;--bad:#f25c54;--star:#f5c518;--border:#2a2f3a}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+header{padding:16px;border-bottom:1px solid var(--border);background:linear-gradient(180deg,rgba(255,255,255,.02),transparent)}
+h1{margin:0 0 6px 0;font-size:20px}.controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-top:8px}
+.panel{background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:10px}.badge{display:inline-block;padding:2px 8px;border-radius:6px;background:#1f2330;color:var(--muted);margin-right:6px}
+input[type="text"]{width:100%;padding:10px;border-radius:8px;border:1px solid var(--border);background:#11141a;color:var(--text)}
+button{background:#11141a;border:1px solid var(--border);color:var(--text);padding:10px 12px;border-radius:10px;cursor:pointer}button:hover{border-color:var(--accent)}
+.accent{background:var(--accent);color:#06121f;border:none}.good{background:var(--good);color:#041a0d;border:none}.bad{background:var(--bad);color:#2b0a0a;border:none}
+main{max-width:1000px;margin:18px auto;padding:0 16px 40px}.card{margin-top:16px;border-radius:16px;background:linear-gradient(180deg,#151923,#10131a);border:1px solid var(--border);min-height:220px;display:grid;place-items:center;text-align:center;padding:20px;position:relative;user-select:none}
+.card .face{max-width:90%;font-size:clamp(18px,2.3vw,26px);line-height:1.35}.pillbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}.divider{height:1px;background:var(--border);margin:14px 0}.progress{display:flex;gap:10px;flex-wrap:wrap;font-size:13px;color:var(--muted)}
+.progress b{color:var(--text)}.mc-options{display:grid;gap:10px;margin-top:14px;grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}.opt{padding:12px;border:1px solid var(--border);border-radius:10px;cursor:pointer;background:#12151b}
+.opt.correct{border-color:var(--good)}.opt.wrong{border-color:var(--bad)}footer{text-align:center;color:var(--muted);padding:20px}.tiny{font-size:12px;color:var(--muted)}
+/* Flash feedback */ .flash-good{box-shadow:0 0 0 3px rgba(60,200,107,.6) inset;animation:flashG .35s ease}.flash-bad{box-shadow:0 0 0 3px rgba(242,92,84,.6) inset;animation:flashB .35s ease}
+@keyframes flashG{from{background:#10331c}to{background:linear-gradient(180deg,#151923,#10131a)}}@keyframes flashB{from{background:#3b1311}to{background:linear-gradient(180deg,#151923,#10131a)}}
+/* Toast */ .toast{position:fixed;right:16px;bottom:16px;background:#12151b;color:var(--text);border:1px solid var(--border);padding:10px 14px;border-radius:10px;opacity:0;transform:translateY(8px);transition:.2s;pointer-events:none}
+.toast.show{opacity:1;transform:translateY(0)}
+/* Type mode */ #typeMode{display:none;margin-top:14px}#typeAnswer{width:100%;padding:12px;border-radius:10px;border:1px solid var(--border);background:#11141a;color:var(--text)}
+</style>
+</head>
+<body>
+<header>
+  <h1>Nintendo Study Cards</h1>
+  <div class="controls">
+    <div class="panel">
+      <div class="pillbar">
+        <span class="badge">Deck</span>
+        <label><input type="checkbox" id="deck-standard" checked> Standard (100)</label>
+        <label><input type="checkbox" id="deck-hard" checked> Hard Mode (48)</label>
+      </div>
+      <div class="pillbar">
+        <span class="badge">Mode</span>
+        <label><input type="radio" name="mode" value="flash" checked> Flashcards</label>
+        <label><input type="radio" name="mode" value="mc"> Multiple Choice</label>
+        <label><input type="radio" name="mode" value="type"> Type the Answer</label>
+      </div>
+      <div class="row">
+        <button id="btn-shuffle" class="accent">Shuffle</button>
+        <button id="btn-reset">Reset Progress</button>
+        <button id="btn-export">Export Progress</button>
+        <input type="file" id="import-file" accept="application/json" style="display:none" />
+        <button id="btn-import">Import Progress</button>
+      </div>
+      <div class="row">
+        <input type="text" id="search" placeholder="Search keywords (e.g., Zelda, Rumble Pak, 2006)">
+      </div>
+      <div class="progress" id="progress"></div>
+    </div>
+  </div>
+</header>
+
+<main>
+  <div class="card" id="card"><div class="face" id="face">Loading…</div></div>
+
+  <div id="mc" style="display:none"><div class="mc-options" id="options"></div></div>
+
+  <div id="typeMode">
+    <input id="typeAnswer" placeholder="Type your answer…" autocomplete="off"/>
+    <div class="row">
+      <button id="btn-check" class="accent">Check</button>
+      <button id="btn-show">Show Answer</button>
+      <button id="btn-skip">Skip ▶</button>
+    </div>
+    <p class="tiny" id="typeFeedback"></p>
+  </div>
+
+  <div class="row">
+    <button id="prev">◀ Prev</button>
+    <button id="flip">Flip</button>
+    <button id="next">Next ▶</button>
+    <button id="mark-known" class="good">Mark Known ✓</button>
+    <button id="mark-unknown" class="bad">Mark Unknown ✕</button>
+    <button id="toggle-star">☆ Star</button>
+    <span id="pos" class="tiny"></span>
+  </div>
+
+  <div class="divider"></div>
+  <p class="tiny">Tips: Space = Flip, ←/→ = Prev/Next, K = Known, X = Unknown, S = Star, F = Switch mode. In Type mode, Enter = Check.</p>
+</main>
+
+<div class="toast" id="toast"></div>
+<footer><div class="tiny">Progress is saved in your browser (localStorage).</div></footer>
+
+<script>
+const DATA = {"standard": [{"id": "std-1-4e8b3a11", "q": "What was Mario\u2019s original name in Donkey Kong (1981)?", "a": "Jumpman", "deck": "standard"}, {"id": "std-2-5239a9cc", "q": "Who is Mario\u2019s twin brother?", "a": "Luigi", "deck": "standard"}, {"id": "std-3-69205199", "q": "What power-up turns Mario into Fire Mario?", "a": "Fire Flower", "deck": "standard"}, {"id": "std-4-8a5a771c", "q": "What game introduced Yoshi?", "a": "Super Mario World (SNES, 1990)", "deck": "standard"}, {"id": "std-5-cde05514", "q": "What year was Super Mario 64 released?", "a": "1996", "deck": "standard"}, {"id": "std-6-ac5e0e2c", "q": "What is Bowser\u2019s son\u2019s name?", "a": "Bowser Jr.", "deck": "standard"}, {"id": "std-7-0a491864", "q": "What is the name of Mario\u2019s doctor persona in puzzle games?", "a": "Dr. Mario", "deck": "standard"}, {"id": "std-8-22649b53", "q": "Which Mario Kart game first introduced online play?", "a": "Mario Kart DS", "deck": "standard"}, {"id": "std-9-601c7cd5", "q": "Which item turns Mario invincible for a short time?", "a": "Super Star", "deck": "standard"}, {"id": "std-10-de763546", "q": "What color is Luigi\u2019s hat?", "a": "Green", "deck": "standard"}, {"id": "std-11-22c9b90e", "q": "Who is the princess that Link often rescues?", "a": "Princess Zelda", "deck": "standard"}, {"id": "std-12-41103ba9", "q": "In Ocarina of Time, what instrument does Link play?", "a": "Ocarina", "deck": "standard"}, {"id": "std-13-73b9e5ee", "q": "What is the name of Link\u2019s horse in Ocarina of Time?", "a": "Epona", "deck": "standard"}, {"id": "std-14-fc7eaa50", "q": "What three forces make up the Triforce?", "a": "Power, Wisdom, Courage", "deck": "standard"}, {"id": "std-15-a2fcf39b", "q": "What is the name of Link\u2019s talking boat in The Wind Waker?", "a": "King of Red Lions", "deck": "standard"}, {"id": "std-16-90a1de77", "q": "Which game first introduced the Master Sword?", "a": "The Legend of Zelda: A Link to the Past", "deck": "standard"}, {"id": "std-17-1f3001e2", "q": "Which mask-based Zelda game features a falling moon?", "a": "The Legend of Zelda: Majora\u2019s Mask", "deck": "standard"}, {"id": "std-18-aac92824", "q": "What desert-dwelling race appears in many Zelda games?", "a": "Gerudo", "deck": "standard"}, {"id": "std-19-d80c2657", "q": "What is Zelda\u2019s alter ego in Ocarina of Time?", "a": "Sheik", "deck": "standard"}, {"id": "std-20-2951f872", "q": "Who is the recurring main villain of the series?", "a": "Ganon/Ganondorf", "deck": "standard"}, {"id": "std-21-366e62cc", "q": "Who is Pok\u00e9mon #001 in the National Pok\u00e9dex?", "a": "Bulbasaur", "deck": "standard"}, {"id": "std-22-5c7064d2", "q": "Which Pok\u00e9mon is the mascot of the franchise?", "a": "Pikachu", "deck": "standard"}, {"id": "std-23-de0f9fee", "q": "Which Pok\u00e9mon are on the covers of Red and Blue versions?", "a": "Charizard (Red) and Blastoise (Blue)", "deck": "standard"}, {"id": "std-24-4e09a01a", "q": "What type is super effective against Water?", "a": "Electric and Grass", "deck": "standard"}, {"id": "std-25-5eaf27f2", "q": "Which Pok\u00e9mon evolves into Gyarados?", "a": "Magikarp", "deck": "standard"}, {"id": "std-26-52ee1ffa", "q": "Who is Ash\u2019s rival in the original anime?", "a": "Gary Oak", "deck": "standard"}, {"id": "std-27-98754533", "q": "Which types were added after Red/Blue in Generation II?", "a": "Dark and Steel", "deck": "standard"}, {"id": "std-28-69e0450c", "q": "Which Legendary bird is the Ice-type?", "a": "Articuno", "deck": "standard"}, {"id": "std-29-2e401d53", "q": "What stone evolves Eevee into Vaporeon?", "a": "Water Stone", "deck": "standard"}, {"id": "std-30-f14dfe24", "q": "Which Pok\u00e9mon is #150 in the National Pok\u00e9dex?", "a": "Mewtwo", "deck": "standard"}, {"id": "std-31-e3636669", "q": "Who was the original damsel in distress in Donkey Kong?", "a": "Pauline", "deck": "standard"}, {"id": "std-32-f4444692", "q": "What animal is Donkey Kong\u2019s sidekick in Donkey Kong Country?", "a": "Diddy Kong", "deck": "standard"}, {"id": "std-33-f0f7a076", "q": "What type of animal is Donkey Kong?", "a": "Gorilla", "deck": "standard"}, {"id": "std-34-cac85ed0", "q": "Who is Donkey Kong\u2019s grandfatherly figure?", "a": "Cranky Kong", "deck": "standard"}, {"id": "std-35-83368a8e", "q": "What console first released Donkey Kong Country?", "a": "Super Nintendo (SNES)", "deck": "standard"}, {"id": "std-36-5acb1436", "q": "Who leads the Kremlings in Donkey Kong Country?", "a": "King K. Rool", "deck": "standard"}, {"id": "std-37-ec72152d", "q": "What color tie does Donkey Kong wear?", "a": "Red", "deck": "standard"}, {"id": "std-38-e69269b5", "q": "Which N64 platformer opens with the 'DK Rap'?", "a": "Donkey Kong 64", "deck": "standard"}, {"id": "std-39-cb4f050d", "q": "What food is Donkey Kong obsessed with?", "a": "Bananas", "deck": "standard"}, {"id": "std-40-d6b405b3", "q": "Which Kong is known for running a shop and surf aesthetic?", "a": "Funky Kong", "deck": "standard"}, {"id": "std-41-f7e9f555", "q": "What is Kirby\u2019s signature ability?", "a": "Inhaling enemies and copying abilities", "deck": "standard"}, {"id": "std-42-e2451e80", "q": "What color is Kirby?", "a": "Pink", "deck": "standard"}, {"id": "std-43-32553537", "q": "Who is Kirby\u2019s masked rival with a sword?", "a": "Meta Knight", "deck": "standard"}, {"id": "std-44-b0a7c1f3", "q": "Who is the penguin-like monarch in Kirby?", "a": "King Dedede", "deck": "standard"}, {"id": "std-45-646fc12e", "q": "What was Kirby\u2019s first game?", "a": "Kirby\u2019s Dream Land (Game Boy)", "deck": "standard"}, {"id": "std-46-0f83ec0d", "q": "What year did the first Kirby game release (JP)?", "a": "1992", "deck": "standard"}, {"id": "std-47-84702345", "q": "What ability does Kirby get from swallowing a sword enemy?", "a": "Sword", "deck": "standard"}, {"id": "std-48-ee9b8c05", "q": "What planet does Kirby live on?", "a": "Planet Popstar", "deck": "standard"}, {"id": "std-49-e0dbd048", "q": "What is the name of the yellow Kirby in some spin-offs?", "a": "Keeby", "deck": "standard"}, {"id": "std-50-37848c4b", "q": "Which Nintendo series outside Kirby does Kirby appear in frequently?", "a": "Super Smash Bros.", "deck": "standard"}, {"id": "std-51-4ee71355", "q": "Who is the main protagonist of the Metroid series?", "a": "Samus Aran", "deck": "standard"}, {"id": "std-52-62f86685", "q": "What parasitic organisms give the series its name?", "a": "Metroids", "deck": "standard"}, {"id": "std-53-e9d35503", "q": "What is the name of Samus\u2019s armored suit?", "a": "Power Suit", "deck": "standard"}, {"id": "std-54-b5e52246", "q": "What ability lets Samus roll into a ball?", "a": "Morph Ball", "deck": "standard"}, {"id": "std-55-bb475c10", "q": "What year was the first Metroid released (JP)?", "a": "1986", "deck": "standard"}, {"id": "std-56-dc619ed0", "q": "What is the name of Samus\u2019s support AI/commander?", "a": "Adam", "deck": "standard"}, {"id": "std-57-b5285ced", "q": "Which studio developed Metroid Prime?", "a": "Retro Studios", "deck": "standard"}, {"id": "std-58-707096a9", "q": "Name the recurring space dragon antagonist.", "a": "Ridley", "deck": "standard"}, {"id": "std-59-ac1541d5", "q": "What is the subtitle of Metroid Prime 3?", "a": "Corruption", "deck": "standard"}, {"id": "std-60-a0158999", "q": "What is the federation Samus often works with?", "a": "Galactic Federation", "deck": "standard"}, {"id": "std-61-4af31cc7", "q": "What animal is Tom Nook?", "a": "Raccoon (Tanuki)", "deck": "standard"}, {"id": "std-62-c8775afb", "q": "What is the name of the guitar-playing dog?", "a": "K.K. Slider", "deck": "standard"}, {"id": "std-63-6705a549", "q": "What type of bird is Brewster?", "a": "Pigeon", "deck": "standard"}, {"id": "std-64-1318f818", "q": "What is the currency in Animal Crossing?", "a": "Bells", "deck": "standard"}, {"id": "std-65-20cf4a8c", "q": "Who assesses fossils in the museum?", "a": "Blathers", "deck": "standard"}, {"id": "std-66-25f059e1", "q": "Which handheld debuted Animal Crossing: Wild World?", "a": "Nintendo DS", "deck": "standard"}, {"id": "std-67-9d22fa5f", "q": "What is Isabelle\u2019s role in New Leaf?", "a": "Town secretary/assistant", "deck": "standard"}, {"id": "std-68-e81be14c", "q": "What commonly falls from trees when shaken?", "a": "Fruit (and sometimes wasp nests)", "deck": "standard"}, {"id": "std-69-6327cc9e", "q": "Who is the helpful cat seen at the start of some games?", "a": "Rover", "deck": "standard"}, {"id": "std-70-c09153bc", "q": "Who sells turnips in New Horizons?", "a": "Daisy Mae", "deck": "standard"}, {"id": "std-71-6fde0524", "q": "Who created the Super Smash Bros. series?", "a": "Masahiro Sakurai", "deck": "standard"}, {"id": "std-72-95bd3e02", "q": "What year did the first Smash Bros. release (JP)?", "a": "1999", "deck": "standard"}, {"id": "std-73-8c25d352", "q": "Which console had the first Smash Bros.?", "a": "Nintendo 64", "deck": "standard"}, {"id": "std-74-4538f30e", "q": "Name three non-Nintendo fighters in Smash.", "a": "Sonic, Solid Snake, Cloud (many others)", "deck": "standard"}, {"id": "std-75-5206e2f2", "q": "What item can instantly KO at high damage in Smash?", "a": "Home-Run Bat", "deck": "standard"}, {"id": "std-76-1c8e5973", "q": "Which entry first introduced online play?", "a": "Super Smash Bros. Brawl", "deck": "standard"}, {"id": "std-77-4e89629e", "q": "Who shouts 'Falcon Punch'?", "a": "Captain Falcon", "deck": "standard"}, {"id": "std-78-91762bb6", "q": "Which Pok\u00e9mon are playable in Smash Ultimate (name any two)?", "a": "Pikachu, Jigglypuff, Mewtwo, Lucario, etc.", "deck": "standard"}, {"id": "std-79-680dc257", "q": "Who was the final DLC fighter in Smash Ultimate?", "a": "Sora", "deck": "standard"}, {"id": "std-80-2bc761fa", "q": "What is the communal adventure mode in Ultimate called?", "a": "World of Light", "deck": "standard"}, {"id": "std-81-9fe29076", "q": "What was Nintendo\u2019s first product?", "a": "Hanafuda playing cards", "deck": "standard"}, {"id": "std-82-33de127e", "q": "What year did the NES release in North America?", "a": "1985", "deck": "standard"}, {"id": "std-83-a23ac54c", "q": "Which controller introduced a built-in analog stick for 3D movement?", "a": "Nintendo 64 controller", "deck": "standard"}, {"id": "std-84-e4f52f18", "q": "What was Nintendo\u2019s first handheld console?", "a": "Game Boy", "deck": "standard"}, {"id": "std-85-9e739c6f", "q": "Which console first used optical discs instead of cartridges?", "a": "GameCube", "deck": "standard"}, {"id": "std-86-8ddcd620", "q": "What year did the Wii release?", "a": "2006", "deck": "standard"}, {"id": "std-87-1bf2c978", "q": "What year did the Nintendo Switch release?", "a": "2017", "deck": "standard"}, {"id": "std-88-df2b662d", "q": "What was the Virtual Boy known for?", "a": "Early 3D visuals but a commercial failure", "deck": "standard"}, {"id": "std-89-cf2307cd", "q": "Nintendo\u2019s best-selling console family?", "a": "Nintendo DS (over 150M units)", "deck": "standard"}, {"id": "std-90-7b097493", "q": "Nintendo\u2019s best-selling single game?", "a": "Wii Sports", "deck": "standard"}, {"id": "std-91-0ead68e3", "q": "What is Fox McCloud\u2019s team called in the Star Fox series?", "a": "Star Fox", "deck": "standard"}, {"id": "std-92-4c352e2f", "q": "What is Captain Falcon\u2019s signature machine in F-Zero?", "a": "Blue Falcon", "deck": "standard"}, {"id": "std-93-7948de99", "q": "In Splatoon, what is the cat who judges Turf War battles?", "a": "Judd", "deck": "standard"}, {"id": "std-94-9dcaedae", "q": "Which Pikmin type is immune to electricity?", "a": "Yellow Pikmin", "deck": "standard"}, {"id": "std-95-27f59c89", "q": "Who is the protagonist of Kid Icarus?", "a": "Pit", "deck": "standard"}, {"id": "std-96-f7e18edd", "q": "In EarthBound, what is the name of the first town?", "a": "Onett", "deck": "standard"}, {"id": "std-97-4103f397", "q": "In Fire Emblem, what is the classic weapon triangle?", "a": "Sword > Axe > Lance > Sword", "deck": "standard"}, {"id": "std-98-34ecccd3", "q": "What is the name of the red blade wielded by Shulk in Xenoblade Chronicles?", "a": "Monado", "deck": "standard"}, {"id": "std-99-4a3fd538", "q": "Which studio develops Advance Wars for Nintendo?", "a": "Intelligent Systems", "deck": "standard"}, {"id": "std-100-a33c4697", "q": "Who created the Game & Watch and championed 'lateral thinking with withered technology'?", "a": "Gunpei Yokoi", "deck": "standard"}], "hard": [{"id": "hard-1-adf9522d", "q": "Who founded Nintendo, and in what year?", "a": "Fusajiro Yamauchi, 1889 (as a Hanafuda card company).", "deck": "hard"}, {"id": "hard-2-fb34b0ad", "q": "What was Nintendo\u2019s first dedicated home console line (pre-Famicom/NES)?", "a": "Color TV-Game series (1977\u20131980).", "deck": "hard"}, {"id": "hard-3-1859516c", "q": "Name the two NES games that used the R.O.B. accessory.", "a": "Gyromite and Stack-Up.", "deck": "hard"}, {"id": "hard-4-d76605f8", "q": "Which Japan-only SNES add-on delivered games by satellite broadcast?", "a": "Satellaview (with St.GIGA).", "deck": "hard"}, {"id": "hard-5-172d3d08", "q": "Which Japan-only kiosk rewrite service let you download SFC/Game Boy games to flash carts?", "a": "Nintendo Power cartridge service (1997\u20132007).", "deck": "hard"}, {"id": "hard-6-1cb3b321", "q": "What online service powered the Nintendo 64\u2019s 64DD add-on in Japan?", "a": "Randnet.", "deck": "hard"}, {"id": "hard-7-9e7bc2fd", "q": "Which N64 game launched bundled with the Rumble Pak?", "a": "Star Fox 64 (1997).", "deck": "hard"}, {"id": "hard-8-42dc24bf", "q": "Which enhancement chip powered Star Fox (1993), and which revision powered Yoshi\u2019s Island (1995)?", "a": "Super FX; Super FX 2 (GSU-2) for Yoshi\u2019s Island.", "deck": "hard"}, {"id": "hard-9-622eb739", "q": "What unreleased add-on collaboration produced the 'Nintendo PlayStation' prototype?", "a": "The Super NES CD-ROM (SNES-CD) project with Sony.", "deck": "hard"}, {"id": "hard-10-221e04ad", "q": "Which GB accessory held a Guinness record for smallest digital camera at the time?", "a": "Game Boy Camera.", "deck": "hard"}, {"id": "hard-11-9e0dd75a", "q": "Which 1998 fishing sonar gadget came to Game Boy in Japan?", "a": "Game Boy Pocket Sonar (Bandai).", "deck": "hard"}, {"id": "hard-12-71b6a420", "q": "What famous glitch in Super Mario Bros. leads to World -1?", "a": "The 'Minus World' glitch.", "deck": "hard"}, {"id": "hard-13-32b6aba7", "q": "In which game did the Blue/Spiny Shell first appear in Mario Kart?", "a": "Mario Kart 64.", "deck": "hard"}, {"id": "hard-14-fca3703c", "q": "According to a 1993 character guide, what tongue-in-cheek 'full name' was once given to Yoshi?", "a": "\u201cT. Yoshisaur Munchakoopas.\u201d", "deck": "hard"}, {"id": "hard-15-7128be87", "q": "Which SNES platformer used the Super FX 2 mainly for advanced sprite effects (not polygons)?", "a": "Super Mario World 2: Yoshi\u2019s Island.", "deck": "hard"}, {"id": "hard-16-40edb061", "q": "Which N64 platformer opens with the 'DK Rap' (Grant Kirkhope)?", "a": "Donkey Kong 64.", "deck": "hard"}, {"id": "hard-17-6d595071", "q": "In Donkey Kong Country 2, what special world do Kremkoins unlock?", "a": "The Lost World (via Klubba\u2019s Kiosks).", "deck": "hard"}, {"id": "hard-18-222964d3", "q": "Which SNES title popularized an in-game music composer and 'Gnat Attack' mini-game?", "a": "Mario Paint.", "deck": "hard"}, {"id": "hard-19-f8909edd", "q": "Which handheld title marks Wario\u2019s first appearance?", "a": "Super Mario Land 2: 6 Golden Coins (1992).", "deck": "hard"}, {"id": "hard-20-65e598ee", "q": "Which Square-developed SNES RPG teamed Mario with Mallow and Geno?", "a": "Super Mario RPG: Legend of the Seven Stars.", "deck": "hard"}, {"id": "hard-21-36a94407", "q": "Which N64 RPG began life as 'Super Mario RPG 2' on 64DD?", "a": "Paper Mario.", "deck": "hard"}, {"id": "hard-22-f5581e81", "q": "What hidden musical signature by composer Kazumi Totaka appears across many Nintendo games?", "a": "Totaka\u2019s Song.", "deck": "hard"}, {"id": "hard-23-96223473", "q": "How many Korok seeds are in Breath of the Wild?", "a": "900.", "deck": "hard"}, {"id": "hard-24-f3513f6f", "q": "What sailing upgrade was added in The Wind Waker HD (2013)?", "a": "The Swift Sail.", "deck": "hard"}, {"id": "hard-25-2ead95b1", "q": "How do you unlock the Second Quest in the original Zelda (NES)?", "a": "Start a new file named 'ZELDA'.", "deck": "hard"}, {"id": "hard-26-25aa48f5", "q": "In the original game\u2019s Second Quest, what Easter egg connects the dungeon shapes?", "a": "They collectively spell 'ZELDA'.", "deck": "hard"}, {"id": "hard-27-5706d70b", "q": "Which game first featured the Master Sword?", "a": "A Link to the Past.", "deck": "hard"}, {"id": "hard-28-927dffd7", "q": "Which game introduced Tingle?", "a": "Majora\u2019s Mask.", "deck": "hard"}, {"id": "hard-29-c982d1c9", "q": "What were the Shiny odds in Gen II\u2013V, and from Gen VI onward (before modifiers)?", "a": "1/8192; then 1/4096 from Gen VI.", "deck": "hard"}, {"id": "hard-30-e2cf40b3", "q": "Which notorious glitch Pok\u00e9mon in Red/Blue can duplicate items and corrupt the Hall of Fame?", "a": "MissingNo.", "deck": "hard"}, {"id": "hard-31-e925a8be", "q": "Which generation split the single 'Special' stat into Sp. Atk and Sp. Def?", "a": "Generation II (Gold/Silver).", "deck": "hard"}, {"id": "hard-32-e471d933", "q": "In which generation was the Fairy type introduced?", "a": "Generation VI (X and Y, 2013).", "deck": "hard"}, {"id": "hard-33-82b39772", "q": "On what planet does Metroid II: Return of Samus take place?", "a": "SR388.", "deck": "hard"}, {"id": "hard-34-5fe1b193", "q": "What parasitic life-form drives the plot of Metroid Fusion (and returns in Dread)?", "a": "The X Parasite.", "deck": "hard"}, {"id": "hard-35-5e6751bd", "q": "What mysterious substance corrupts life in the Metroid Prime trilogy?", "a": "Phazon.", "deck": "hard"}, {"id": "hard-36-aabb2f45", "q": "What ancient bird-like species raised Samus and built much of Metroid\u2019s technology?", "a": "The Chozo.", "deck": "hard"}, {"id": "hard-37-aded557d", "q": "What advanced movement tech in Melee lets characters slide by air-dodging into the ground?", "a": "Wavedashing.", "deck": "hard"}, {"id": "hard-38-60fd4a09", "q": "Who was the final DLC fighter in Smash Ultimate (2021)?", "a": "Sora (Kingdom Hearts).", "deck": "hard"}, {"id": "hard-39-a3dffc95", "q": "Approximately how many unique fighters are on the Smash Ultimate roster (incl. Echo/DLC)?", "a": "Eighty-nine.", "deck": "hard"}, {"id": "hard-40-7c705255", "q": "What was Animal Crossing called on the Nintendo 64 in Japan?", "a": "D\u014dbutsu no Mori (Animal Forest).", "deck": "hard"}, {"id": "hard-41-a21174ce", "q": "K.K. Slider\u2019s Japanese name 'Totakeke' is a nod to which Nintendo composer?", "a": "Kazumi Totaka.", "deck": "hard"}, {"id": "hard-42-5df74b63", "q": "Who sells turnips in New Horizons (replacing Joan)?", "a": "Daisy Mae.", "deck": "hard"}, {"id": "hard-43-84c238ec", "q": "What year was Mother 3 released\u2014and in what region(s)?", "a": "2006, Japan-only.", "deck": "hard"}, {"id": "hard-44-ed8701c6", "q": "Which NES boxing classic replaced Mike Tyson with 'Mr. Dream' in later versions?", "a": "Punch-Out!!", "deck": "hard"}, {"id": "hard-45-321bebde", "q": "What canceled SNES sequel finally released officially on the SNES Classic in 2017?", "a": "Star Fox 2.", "deck": "hard"}, {"id": "hard-46-d90c3554", "q": "When did Fire Emblem first get an official Western release?", "a": "2003 (GBA: Fire Emblem).", "deck": "hard"}, {"id": "hard-47-79b38ec2", "q": "Which strategy series began in Japan as Famicom Wars (1988)?", "a": "The Wars/Advance Wars series (by Intelligent Systems).", "deck": "hard"}, {"id": "hard-48-a83cf1c7", "q": "Which Wii game was originally announced as 'Monado: Beginning of the World' before being renamed?", "a": "Xenoblade Chronicles.", "deck": "hard"}]};
+
+let useStandard = true, useHard = true, mode = 'flash', searchTerm = '';
+let deck = [], idx = 0, showAnswer = false;
+
+const cardEl = document.getElementById('card');
+const face = document.getElementById('face');
+const toast = document.getElementById('toast');
+const STORAGE_KEY = 'nintendoStudyProgress_v4';
+function loadProgress(){ try{return JSON.parse(localStorage.getItem(STORAGE_KEY))||{}}catch(e){return {}} }
+function saveProgress(p){ localStorage.setItem(STORAGE_KEY, JSON.stringify(p)); }
+let PROG = loadProgress();
+
+function getFilteredDeck(){
+  const a = []; if(useStandard) a.push(...DATA.standard); if(useHard) a.push(...DATA.hard);
+  let out = a;
+  if(searchTerm.trim()){ const t=searchTerm.toLowerCase(); out = out.filter(it => (it.q+' '+it.a).toLowerCase().includes(t)); }
+  return out;
+}
+function shuffle(arr){ for(let i=arr.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [arr[i],arr[j]]=[arr[j],arr[i]] } return arr; }
+function showToast(text){ toast.textContent=text; toast.classList.add('show'); setTimeout(()=>toast.classList.remove('show'),900); }
+function flash(good=true){ cardEl.classList.remove('flash-good','flash-bad'); void cardEl.offsetWidth; cardEl.classList.add(good?'flash-good':'flash-bad'); }
+
+function rebuildDeck(shuf=false){
+  deck = getFilteredDeck(); if(shuf) shuffle(deck);
+  idx = Math.min(idx, Math.max(0, deck.length-1)); showAnswer=false; render(); updateProgressBar();
+}
+function render(){
+  const pos = document.getElementById('pos'); const card = deck[idx];
+  const mc = document.getElementById('mc'); const typeWrap = document.getElementById('typeMode');
+  if(!card){ face.textContent='No cards match your filters.'; pos.textContent=''; mc.style.display='none'; typeWrap.style.display='none'; return; }
+  const p = PROG[card.id] || {}; document.getElementById('toggle-star').textContent = (p && p.star ? '★ Unstar' : '☆ Star');
+  if(mode==='flash'){ mc.style.display='none'; typeWrap.style.display='none'; face.innerHTML = showAnswer ? `<b>Answer:</b> ${card.a}` : card.q; }
+  else if(mode==='mc'){
+    mc.style.display='block'; typeWrap.style.display='none';
+    const optionsEl=document.getElementById('options'); optionsEl.innerHTML='';
+    const correct=card.a; const pool=deck.map(d=>d.a).filter(a=>a!==correct);
+    const choices=[correct]; while(choices.length<4 && pool.length){ const r = pool.splice(Math.floor(Math.random()*pool.length),1)[0]; if(!choices.includes(r)) choices.push(r); }
+    shuffle(choices); face.innerHTML = `<b>Q:</b> ${card.q}`;
+    choices.forEach(choice=>{ const div=document.createElement('div'); div.className='opt'; div.textContent=choice;
+      div.onclick=()=>{ if(choice===correct){ div.classList.add('correct'); flash(true);} else { div.classList.add('wrong'); flash(false);} };
+      optionsEl.appendChild(div);
+    });
+  } else if(mode==='type'){
+    mc.style.display='none'; typeWrap.style.display='block'; face.innerHTML = `<b>Q:</b> ${card.q}`;
+    document.getElementById('typeAnswer').value=''; document.getElementById('typeFeedback').textContent=''; setTimeout(()=>document.getElementById('typeAnswer').focus(),0);
+  }
+  pos.textContent = `${idx+1} / ${deck.length}`;
+}
+function updateProgressBar(){
+  const total=deck.length; let known=0, unknown=0, starred=0;
+  deck.forEach(d=>{ const p=PROG[d.id]; if(!p) return; if(p.known===true) known++; if(p.known===false) unknown++; if(p.star) starred++; });
+  const pr = document.getElementById('progress');
+  pr.innerHTML = `<span><b>${total}</b> cards</span><span>Known: <b style="color:var(--good)">${known}</b></span><span>Unknown: <b style="color:var(--bad)">${unknown}</b></span><span>Starred: <b style="color:var(--star)">${starred}</b></span>`;
+}
+
+// Normalization & fuzzy match
+function normalize(s){ return (s||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim(); }
+function editDistance(a,b){
+  a=normalize(a); b=normalize(b); const n=a.length,m=b.length; if(!n||!m) return Math.max(n,m);
+  const dp=Array.from({length:n+1},()=>Array(m+1).fill(0));
+  for(let i=0;i<=n;i++) dp[i][0]=i; for(let j=0;j<=m;j++) dp[0][j]=j;
+  for(let i=1;i<=n;i++){ for(let j=1;j<=m;j++){ const cost=a[i-1]===b[j-1]?0:1; dp[i][j]=Math.min(dp[i-1][j]+1, dp[i][j-1]+1, dp[i-1][j-1]+cost); } }
+  return dp[n][m];
+}
+function isCorrect(user, truth){
+  const u=normalize(user), t=normalize(truth); if(!u) return false; if(u===t) return true;
+  if(t.includes(u) && u.length>=4) return true;
+  const dist=editDistance(u,t); return dist<=2 || (Math.min(u.length,t.length)>=6 && dist<=3);
+}
+
+// Controls
+document.getElementById('deck-standard').addEventListener('change', e=>{useStandard=e.target.checked; rebuildDeck();});
+document.getElementById('deck-hard').addEventListener('change', e=>{useHard=e.target.checked; rebuildDeck();});
+document.querySelectorAll('input[name="mode"]').forEach(r=>r.addEventListener('change', e=>{mode=e.target.value; showAnswer=false; render();}));
+document.getElementById('search').addEventListener('input', e=>{searchTerm=e.target.value; rebuildDeck();});
+document.getElementById('btn-shuffle').onclick=()=>rebuildDeck(true);
+document.getElementById('btn-reset').onclick=()=>{ if(confirm('Reset progress for all cards currently loaded?')){ deck.forEach(d=>delete PROG[d.id]); saveProgress(PROG); updateProgressBar(); render(); } };
+document.getElementById('btn-export').onclick=()=>{ const blob=new Blob([JSON.stringify(PROG,null,2)],{type:'application/json'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='nintendo-study-progress.json'; a.click(); URL.revokeObjectURL(a.href); };
+document.getElementById('btn-import').onclick=()=>document.getElementById('import-file').click();
+document.getElementById('import-file').addEventListener('change', e=>{ const file=e.target.files[0]; if(!file) return; const reader=new FileReader(); reader.onload=()=>{ try{ const data=JSON.parse(reader.result); if(typeof data==='object'){ PROG=data; saveProgress(PROG); updateProgressBar(); render(); } }catch(err){ alert('Invalid file'); } }; reader.readAsText(file); e.target.value=''; });
+
+document.getElementById('prev').onclick=()=>{ idx=(idx-1+deck.length)%deck.length; showAnswer=false; render(); };
+document.getElementById('next').onclick=()=>{ idx=(idx+1)%deck.length; showAnswer=false; render(); };
+document.getElementById('flip').onclick=()=>{ showAnswer=!showAnswer; render(); };
+
+function mark(known){
+  const id=deck[idx].id; PROG[id]=PROG[id]||{}; PROG[id].known=known; saveProgress(PROG); updateProgressBar(); flash(known); showToast(known?'Marked Known ✓':'Marked Unknown ✕');
+}
+document.getElementById('mark-known').onclick=()=>mark(true);
+document.getElementById('mark-unknown').onclick=()=>mark(false);
+
+document.getElementById('toggle-star').onclick=()=>{ const id=deck[idx].id; PROG[id]=PROG[id]||{}; PROG[id].star=!PROG[id].star; saveProgress(PROG); render(); updateProgressBar(); showToast(PROG[id].star?'Starred ★':'Unstarred'); };
+
+// Type mode
+document.getElementById('btn-check').onclick=()=>{ const card=deck[idx]; const val=document.getElementById('typeAnswer').value; const ok=isCorrect(val, card.a); document.getElementById('typeFeedback').textContent = ok ? 'Correct!' : `Not quite. Answer: ${card.a}`; mark(ok); flash(ok); };
+document.getElementById('btn-show').onclick=()=>{ const card=deck[idx]; document.getElementById('typeFeedback').textContent = `Answer: ${card.a}`; flash(false); };
+document.getElementById('btn-skip').onclick=()=>{ idx=(idx+1)%deck.length; render(); };
+document.getElementById('typeAnswer').addEventListener('keydown', e=>{ if(e.key==='Enter') document.getElementById('btn-check').click(); });
+
+// Hotkeys
+window.addEventListener('keydown', e=>{
+  if(e.target.tagName==='INPUT') return;
+  if(e.code==='Space'){ e.preventDefault(); document.getElementById('flip').click(); }
+  if(e.key==='ArrowRight') document.getElementById('next').click();
+  if(e.key==='ArrowLeft') document.getElementById('prev').click();
+  if(e.key.toLowerCase()==='k') document.getElementById('mark-known').click();
+  if(e.key.toLowerCase()==='x') document.getElementById('mark-unknown').click();
+  if(e.key.toLowerCase()==='f'){ mode=(mode==='flash'?'mc':(mode==='mc'?'type':'flash')); document.querySelector(`input[name="mode"][value="${mode}"]`).checked=true; render(); }
+});
+
+// Init
+(function init(){ deck=getFilteredDeck(); shuffle(deck); render(); updateProgressBar(); })();
+</script>
+</body>
+</html>
